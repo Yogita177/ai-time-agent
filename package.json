@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.36.0",
+    "@supabase/supabase-js": "^2.103.0",
     "dotenv": "^16.0.0",
     "express": "^5.0.0"
   }

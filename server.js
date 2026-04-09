@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const Anthropic = require('@anthropic-ai/sdk');
+const { createClient } = require('@supabase/supabase-js');
 
 // Prevent server crashes from aborted streams or unhandled rejections
 process.on('uncaughtException', (err) => {
@@ -19,31 +20,73 @@ process.on('unhandledRejection', (reason) => {
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-// On Railway, use /tmp (writable). Locally use ./data/
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const DATA_FILE = path.join(DATA_DIR, 'data.json');
-
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-// ─── Data Layer ───────────────────────────────────────────────────────────────
+// ─── Data Layer (Supabase + in-memory cache) ──────────────────────────────────
 
-function readData() {
-  if (!fs.existsSync(DATA_FILE)) {
-    const defaults = {
-      goals: { shortTerm: [], longTerm: [] },
-      tasks: [],
-      streaks: { currentStreak: 0, longestStreak: 0, lastActiveDate: null },
-      dailyPlans: []
-    };
-    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-    fs.writeFileSync(DATA_FILE, JSON.stringify(defaults, null, 2));
-    return defaults;
+const DEFAULT_DATA = {
+  goals: { shortTerm: [], longTerm: [] },
+  tasks: [],
+  streaks: { currentStreak: 0, longestStreak: 0, lastActiveDate: null },
+  dailyPlans: []
+};
+
+let memoryData = null;  // in-memory cache — always up to date
+let supabase = null;
+let useLocalFallback = false;
+
+// Local file fallback (for running without Supabase)
+const DATA_FILE = path.join(__dirname, 'data', 'data.json');
+
+function initSupabase() {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_KEY;
+  const valid = url && key && url.startsWith('https://') && !url.includes('your-supabase');
+  if (valid) {
+    supabase = createClient(url, key);
+    console.log('  Database: Supabase ✓');
+  } else {
+    useLocalFallback = true;
+    console.log('  Database: local file (set SUPABASE_URL + SUPABASE_SERVICE_KEY for cloud storage)');
   }
-  return JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
 }
 
+async function loadData() {
+  if (useLocalFallback) {
+    if (!fs.existsSync(DATA_FILE)) {
+      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+      fs.writeFileSync(DATA_FILE, JSON.stringify(DEFAULT_DATA, null, 2));
+    }
+    memoryData = JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
+    return;
+  }
+  const { data: row, error } = await supabase
+    .from('app_data').select('data').eq('id', 'main').maybeSingle();
+  if (error) { console.error('Supabase load error:', error.message); memoryData = { ...DEFAULT_DATA }; return; }
+  if (!row) {
+    memoryData = { ...DEFAULT_DATA };
+    await supabase.from('app_data').insert({ id: 'main', data: memoryData });
+  } else {
+    memoryData = row.data;
+  }
+}
+
+// Synchronous read from memory cache
+function readData() {
+  return memoryData || { ...DEFAULT_DATA };
+}
+
+// Sync write to memory, async persist to Supabase/file
 function writeData(data) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+  memoryData = data;
+  if (useLocalFallback) {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+  } else {
+    supabase.from('app_data')
+      .upsert({ id: 'main', data })
+      .then(({ error }) => { if (error) console.error('Supabase write error:', error.message); })
+      .catch(err => console.error('Supabase write error:', err.message));
+  }
 }
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
@@ -478,10 +521,7 @@ app.use((err, req, res, next) => {
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
 
-app.listen(PORT, '0.0.0.0', () => {
-  // Ensure data file exists on startup
-  readData();
-
+app.listen(PORT, '0.0.0.0', async () => {
   // Find local network IP
   const nets = os.networkInterfaces();
   let localIP = null;
@@ -497,6 +537,8 @@ app.listen(PORT, '0.0.0.0', () => {
 
   console.log('\n🕐 AI Time Management Agent');
   console.log('─────────────────────────────');
+  initSupabase();
+  await loadData();
   console.log(`  Local:   http://localhost:${PORT}`);
   if (localIP) {
     console.log(`  Network: http://${localIP}:${PORT}  ← open on your phone`);
