@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>AI Time Agent</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- ─── Sidebar ─────────────────────────────────────────────── -->
+    <nav id="sidebar">
+      <div class="logo">
+        <span class="logo-icon">⏱</span>
+        <span class="logo-text">Time Agent</span>
+      </div>
+
+      <ul class="nav-links">
+        <li data-page="dashboard" class="active">
+          <span class="nav-icon">📊</span> Dashboard
+        </li>
+        <li data-page="goals">
+          <span class="nav-icon">🎯</span> Goals
+        </li>
+        <li data-page="tasks">
+          <span class="nav-icon">✅</span> Tasks
+        </li>
+        <li data-page="matrix">
+          <span class="nav-icon">🟦</span> Matrix
+        </li>
+        <li data-page="daily-plan">
+          <span class="nav-icon">📅</span> Daily Plan
+        </li>
+        <li data-page="chat">
+          <span class="nav-icon">💬</span> AI Coach
+        </li>
+      </ul>
+
+      <div class="sidebar-bottom">
+        <div class="streak-badge" id="streak-display">
+          <span class="streak-fire">🔥</span>
+          <span id="streak-count">0</span> day streak
+        </div>
+        <button id="theme-toggle" class="theme-btn" title="Toggle theme">🌙</button>
+      </div>
+    </nav>
+
+    <!-- ─── Hamburger (mobile) ──────────────────────────────────── -->
+    <button id="hamburger" aria-label="Open menu">☰</button>
+    <div id="sidebar-overlay"></div>
+
+    <!-- ─── Pomodoro Widget (floating) ──────────────────────────── -->
+    <div id="pomodoro-widget" class="pomodoro-widget">
+      <div class="pom-header">
+        <span class="pom-mode" id="pom-mode">🍅 Focus</span>
+        <div class="pom-controls-top">
+          <button id="pom-minimize" class="pom-btn-sm" title="Minimize">—</button>
+        </div>
+      </div>
+      <div id="pom-body">
+        <div class="pom-timer" id="pom-timer">25:00</div>
+        <div class="pom-task-label" id="pom-task-label">No task selected</div>
+        <div class="pom-session-dots" id="pom-dots"></div>
+        <div class="pom-controls">
+          <button id="pom-start" class="btn-primary pom-start-btn">▶ Start</button>
+          <button id="pom-reset" class="pom-btn-sm" title="Reset">↺</button>
+          <button id="pom-skip" class="pom-btn-sm" title="Skip">⏭</button>
+        </div>
+        <select id="pom-task-select" class="pom-select">
+          <option value="">— link to task —</option>
+        </select>
+        <div class="pom-settings">
+          <label>Focus <input type="number" id="pom-focus-min" value="25" min="1" max="90">m</label>
+          <label>Break <input type="number" id="pom-break-min" value="5" min="1" max="30">m</label>
+          <label>Long <input type="number" id="pom-long-min" value="15" min="5" max="60">m</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Main Content ────────────────────────────────────────── -->
+    <main id="content">
+
+      <!-- PAGE: Dashboard -->
+      <section id="page-dashboard" class="page active">
+        <div class="page-header">
+          <h1>Dashboard</h1>
+          <span id="dashboard-date" class="date-chip"></span>
+        </div>
+
+        <div class="stats-grid" id="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value" id="stat-pending">—</div>
+            <div class="stat-label">Pending Tasks</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="stat-done-today">—</div>
+            <div class="stat-label">Done Today</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="stat-streak">—</div>
+            <div class="stat-label">Day Streak</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="stat-goals">—</div>
+            <div class="stat-label">Active Goals</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h2>Today's Top Tasks</h2>
+            <ul id="today-tasks-list" class="task-list"></ul>
+            <p class="empty-state" id="today-tasks-empty" style="display:none">
+              No pending tasks. Add some tasks or let AI suggest some!
+            </p>
+          </div>
+          <div class="card">
+            <h2>Goal Progress</h2>
+            <div id="goal-progress-bars"></div>
+            <p class="empty-state" id="goal-progress-empty" style="display:none">
+              No goals yet. Add goals to track progress.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE: Goals -->
+      <section id="page-goals" class="page">
+        <div class="page-header">
+          <h1>Goals</h1>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h2>🏃 Short-Term Goals</h2>
+            <p class="card-hint">Things you want to achieve in the next weeks/months</p>
+            <form id="add-short-goal-form" class="goal-form">
+              <input type="text" id="short-goal-input" placeholder="e.g. Complete online course" required>
+              <div class="form-row">
+                <label class="date-label">Deadline
+                  <input type="date" id="short-goal-deadline">
+                </label>
+                <button type="submit" class="btn-primary">+ Add</button>
+              </div>
+            </form>
+            <ul id="short-goals-list" class="goal-list"></ul>
+            <p class="empty-state" id="short-goals-empty" style="display:none">No short-term goals yet.</p>
+          </div>
+
+          <div class="card">
+            <h2>🚀 Long-Term Goals</h2>
+            <p class="card-hint">Big ambitions you're working toward over years</p>
+            <form id="add-long-goal-form" class="goal-form">
+              <input type="text" id="long-goal-input" placeholder="e.g. Launch my own business" required>
+              <div class="form-row">
+                <label class="date-label">Deadline
+                  <input type="date" id="long-goal-deadline">
+                </label>
+                <button type="submit" class="btn-primary">+ Add</button>
+              </div>
+            </form>
+            <ul id="long-goals-list" class="goal-list"></ul>
+            <p class="empty-state" id="long-goals-empty" style="display:none">No long-term goals yet.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE: Tasks -->
+      <section id="page-tasks" class="page">
+        <div class="page-header">
+          <h1>Tasks</h1>
+        </div>
+
+        <div class="card task-add-card">
+          <form id="add-task-form">
+            <div class="task-input-row">
+              <input type="text" id="task-input" placeholder="Add a new task..." required>
+              <button type="submit" class="btn-primary">+ Add</button>
+            </div>
+            <div class="task-meta-row">
+              <label>
+                Priority
+                <select id="task-priority">
+                  <option value="3">Medium (3)</option>
+                  <option value="5">Critical (5)</option>
+                  <option value="4">High (4)</option>
+                  <option value="2">Low (2)</option>
+                  <option value="1">Minimal (1)</option>
+                </select>
+              </label>
+              <label>
+                Est. minutes
+                <input type="number" id="task-minutes" placeholder="e.g. 30" min="5" step="5">
+              </label>
+              <label>
+                Due date
+                <input type="date" id="task-due">
+              </label>
+              <label>
+                Link to goal
+                <select id="task-goal-link">
+                  <option value="">— none —</option>
+                </select>
+              </label>
+            </div>
+            <div class="task-matrix-row">
+              <label class="toggle-label">
+                <input type="checkbox" id="task-urgent">
+                <span class="toggle-chip urgent-chip">🔴 Urgent</span>
+              </label>
+              <label class="toggle-label">
+                <input type="checkbox" id="task-important">
+                <span class="toggle-chip important-chip">⭐ Important</span>
+              </label>
+              <span class="quadrant-preview" id="quadrant-preview">Q4 · Eliminate</span>
+            </div>
+          </form>
+        </div>
+
+        <div class="task-toolbar">
+          <div class="filter-group">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="pending">Pending</button>
+            <button class="filter-btn" data-filter="done">Completed</button>
+          </div>
+          <div class="ai-btn-group">
+            <button id="btn-ai-suggest" class="btn-ai">✨ AI Suggest</button>
+            <button id="btn-ai-prioritize" class="btn-ai">⚡ AI Prioritize</button>
+          </div>
+        </div>
+
+        <!-- AI Suggestions panel -->
+        <div id="suggestions-panel" class="card suggestions-panel" style="display:none">
+          <div class="suggestions-header">
+            <h3>✨ AI Suggestions</h3>
+            <button id="close-suggestions" class="btn-icon">✕</button>
+          </div>
+          <p id="suggestions-insight" class="ai-insight"></p>
+          <ul id="suggestions-list"></ul>
+        </div>
+
+        <ul id="tasks-list" class="task-list"></ul>
+        <p class="empty-state" id="tasks-empty" style="display:none">
+          No tasks found. Add one above or click "AI Suggest".
+        </p>
+      </section>
+
+      <!-- PAGE: Eisenhower Matrix -->
+      <section id="page-matrix" class="page">
+        <div class="page-header">
+          <h1>Eisenhower Matrix</h1>
+          <span class="date-chip">Drag tasks to re-classify</span>
+        </div>
+
+        <div class="matrix-legend">
+          <span class="q-legend q1-legend">Q1 Do First</span>
+          <span class="q-legend q2-legend">Q2 Schedule</span>
+          <span class="q-legend q3-legend">Q3 Delegate</span>
+          <span class="q-legend q4-legend">Q4 Eliminate</span>
+        </div>
+
+        <div class="matrix-axis-labels">
+          <div class="axis-label axis-important">⭐ IMPORTANT →</div>
+          <div class="matrix-grid">
+            <div class="matrix-quadrant q1" id="matrix-q1">
+              <div class="quadrant-header q1-header">
+                <span class="q-number">Q1</span>
+                <span class="q-title">Do First</span>
+                <span class="q-subtitle">Urgent + Important</span>
+              </div>
+              <ul class="matrix-task-list" id="mq1-list"></ul>
+              <p class="empty-state matrix-empty" id="mq1-empty">No tasks here</p>
+            </div>
+            <div class="matrix-quadrant q2" id="matrix-q2">
+              <div class="quadrant-header q2-header">
+                <span class="q-number">Q2</span>
+                <span class="q-title">Schedule</span>
+                <span class="q-subtitle">Not Urgent + Important</span>
+              </div>
+              <ul class="matrix-task-list" id="mq2-list"></ul>
+              <p class="empty-state matrix-empty" id="mq2-empty">No tasks here</p>
+            </div>
+            <div class="matrix-quadrant q3" id="matrix-q3">
+              <div class="quadrant-header q3-header">
+                <span class="q-number">Q3</span>
+                <span class="q-title">Delegate</span>
+                <span class="q-subtitle">Urgent + Not Important</span>
+              </div>
+              <ul class="matrix-task-list" id="mq3-list"></ul>
+              <p class="empty-state matrix-empty" id="mq3-empty">No tasks here</p>
+            </div>
+            <div class="matrix-quadrant q4" id="matrix-q4">
+              <div class="quadrant-header q4-header">
+                <span class="q-number">Q4</span>
+                <span class="q-title">Eliminate</span>
+                <span class="q-subtitle">Not Urgent + Not Important</span>
+              </div>
+              <ul class="matrix-task-list" id="mq4-list"></ul>
+              <p class="empty-state matrix-empty" id="mq4-empty">No tasks here</p>
+            </div>
+          </div>
+          <div class="axis-label axis-urgent">🔴 URGENT ↓</div>
+        </div>
+      </section>
+
+      <!-- PAGE: Daily Plan -->
+      <section id="page-daily-plan" class="page">
+        <div class="page-header">
+          <h1>Daily Plan</h1>
+          <span id="plan-date-chip" class="date-chip"></span>
+        </div>
+
+        <div class="card plan-controls">
+          <div class="plan-inputs">
+            <label>Wake time <input type="time" id="wake-time" value="08:00"></label>
+            <label>Sleep time <input type="time" id="sleep-time" value="23:00"></label>
+            <label>Best focus hours <input type="text" id="focus-hours" placeholder="e.g. 9am–12pm"></label>
+          </div>
+          <button id="btn-generate-plan" class="btn-ai btn-generate">
+            📅 Generate Today's Plan
+          </button>
+        </div>
+
+        <div id="plan-status" class="streaming-status" style="display:none">
+          <span class="spinner"></span> Generating your personalized plan…
+        </div>
+
+        <div id="daily-plan-output"></div>
+      </section>
+
+      <!-- PAGE: Chat -->
+      <section id="page-chat" class="page">
+        <div class="page-header">
+          <h1>AI Coach</h1>
+          <label class="context-toggle">
+            <input type="checkbox" id="chat-include-context" checked>
+            Include my tasks & goals
+          </label>
+        </div>
+
+        <div id="chat-messages" class="chat-messages"></div>
+
+        <form id="chat-form" class="chat-form">
+          <textarea
+            id="chat-input"
+            placeholder="Ask your AI coach anything… e.g. 'What should I focus on today?'"
+            rows="3"
+          ></textarea>
+          <button type="submit" class="btn-primary btn-send">Send</button>
+        </form>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
